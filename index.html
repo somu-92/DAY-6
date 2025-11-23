@@ -1,0 +1,362 @@
+// ...existing code...
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Doraemon — Realtime Chat</title>
+
+  <style>
+    :root{
+      --bg1:#e7f3ff; --bg2:#c7e7ff; --accent:#0b66d1; --glass: rgba(255,255,255,0.85);
+      --me:#d6f1ff; --them:#ffffff; --private:#ffefc7;
+    }
+    *{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial}
+    body{
+      margin:0; min-height:100vh;
+      background: radial-gradient(1200px 600px at 10% 10%, #bfe6ff 0%, transparent 15%),
+                  radial-gradient(900px 500px at 90% 90%, #d0f0ff 0%, transparent 20%),
+                  linear-gradient(180deg,var(--bg1),var(--bg2));
+      display:flex;align-items:center;justify-content:center;padding:24px;
+    }
+
+    .app {
+      width:100%; max-width:1100px; height:84vh; background:linear-gradient(180deg, rgba(255,255,255,0.85), rgba(255,255,255,0.7));
+      border-radius:18px; box-shadow: 0 10px 40px rgba(6,24,60,0.12); overflow:hidden; display:grid;
+      grid-template-columns:320px 1fr;
+      backdrop-filter: blur(8px) saturate(120%);
+    }
+
+    /* Sidebar */
+    .sidebar{
+      padding:22px; background:linear-gradient(180deg, rgba(11,102,209,0.04), rgba(11,102,209,0.01));
+      border-right:1px solid rgba(11,102,209,0.06); display:flex;flex-direction:column;gap:14px;
+    }
+    .brand{
+      display:flex;gap:12px;align-items:center;
+    }
+    .logo{
+      width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,#0b66d1,#4aa0ff);display:flex;
+      align-items:center;justify-content:center;color:white;font-weight:700;font-size:26px;box-shadow:0 6px 18px rgba(11,102,209,0.18);
+    }
+    .brand h1{margin:0;font-size:18px;color:var(--accent)}
+    .brand p{margin:0;font-size:12px;color:#0b3b66;opacity:0.9}
+
+    .login-card{
+      margin-top:6px;background:var(--glass);padding:14px;border-radius:12px;box-shadow:0 6px 20px rgba(10,70,140,0.06)
+    }
+    .login-row{display:flex;gap:8px;margin-bottom:10px}
+    .login-row input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid rgba(11,102,209,0.08);outline:none}
+    .btn{
+      display:inline-flex;align-items:center;justify-content:center;padding:10px 14px;border-radius:10px;border:none;background:var(--accent);
+      color:white;font-weight:600;cursor:pointer;box-shadow:0 8px 20px rgba(11,102,209,0.18)
+    }
+    .note{font-size:12px;color:#08406a;opacity:0.9}
+
+    .users-list{margin-top:8px;overflow:auto;padding-right:6px;display:flex;flex-direction:column;gap:6px}
+    .user-item{display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px;transition:background .12s;cursor:pointer}
+    .user-item:hover{background:rgba(11,102,209,0.04)}
+    .user-item.selected{background:linear-gradient(90deg,rgba(11,102,209,0.06),rgba(11,102,209,0.02));box-shadow:inset 0 0 0 1px rgba(11,102,209,0.04)}
+    .avatar{
+      width:46px;height:46px;border-radius:12px;background:#fff;border:1px solid rgba(11,102,209,0.08);
+      display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent);font-size:18px
+    }
+    .u-meta{font-size:13px}
+    .u-meta small{display:block;color:#055;opacity:0.8;font-size:12px}
+    .u-status{font-size:11px;color:#0b66d1;opacity:0.8;margin-left:auto;font-weight:600}
+
+    /* Chat area */
+    .chat{
+      display:flex;flex-direction:column;height:100%;
+    }
+    .chat-header{
+      padding:18px;border-bottom:1px solid rgba(11,102,209,0.04);display:flex;align-items:center;justify-content:space-between;
+    }
+    .chat-header .title{font-size:16px;color:#073658}
+    .chat-header .sub{font-size:13px;color:#045;opacity:0.85}
+
+    .messages{
+      flex:1;overflow:auto;padding:22px;display:flex;flex-direction:column;gap:12px;background:
+      linear-gradient(180deg, rgba(255,255,255,0.0), rgba(255,255,255,0.03));
+    }
+    .msg{max-width:72%;padding:12px 14px;border-radius:14px;box-shadow:0 6px 16px rgba(6,24,60,0.04);display:inline-block;word-break:break-word}
+    .msg.me{margin-left:auto;background:linear-gradient(180deg,var(--me),#bfeeff);text-align:right}
+    .msg.them{margin-right:auto;background:var(--them)}
+    .msg.private{background:var(--private);border:1px dashed #e6c86a}
+    .meta{font-size:11px;color:#06406a;opacity:0.8;margin-top:6px}
+    .composer{padding:14px;border-top:1px solid rgba(11,102,209,0.04);display:flex;gap:8px;align-items:center}
+    .composer input{flex:1;padding:12px;border-radius:12px;border:1px solid rgba(11,102,209,0.08)}
+    .status{
+      font-size:12px;color:#043a63;opacity:0.85;margin-left:12px
+    }
+
+    .hint{font-size:12px;color:#06406a;opacity:0.9;margin-top:6px}
+
+    /* mobile responsiveness */
+    @media (max-width:880px){
+      .app{grid-template-columns:1fr; height:95vh}
+      .sidebar{display:none}
+    }
+
+    /* subtle animation */
+    .logo{transform:translateY(0);transition:transform .5s}
+    .app:hover .logo{transform:translateY(-4px)}
+  </style>
+</head>
+<body>
+  <main class="app" role="application" aria-label="Doraemon chat">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">D</div>
+        <div>
+          <h1>Doraemon</h1>
+          <p>Realtime chat — login with mobile</p>
+        </div>
+      </div>
+
+      <div class="login-card" id="loginCard" aria-hidden="false">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <strong>Sign in</strong>
+          <small class="note">Fast & ephemeral</small>
+        </div>
+        <div style="height:10px"></div>
+        <div class="login-row">
+          <input id="name" placeholder="Your name" maxlength="24" aria-label="Name" />
+        </div>
+        <div class="login-row">
+          <input id="mobile" placeholder="Mobile number (10 digits)" inputmode="numeric" aria-label="Mobile number" />
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" id="enterBtn">Enter Chat</button>
+          <button class="btn" id="demoBtn" style="background:#0aa36a;">Local Demo</button>
+        </div>
+        <p style="margin-top:10px;font-size:12px;color:#053653">By entering you accept ephemeral chat rules.</p>
+      </div>
+
+      <div style="flex:1;overflow:auto;">
+        <h4 style="margin:8px 0 6px 0;color:#053653;font-size:13px">Online users</h4>
+        <div class="users-list" id="users"></div>
+      </div>
+
+      <div style="font-size:12px;color:#043a63;padding-top:8px">
+        <div>Tip: Select a user to chat privately. Click header to return to Public Room.</div>
+      </div>
+    </aside>
+
+    <section class="chat" aria-live="polite">
+      <div class="chat-header" id="chatHeader">
+        <div>
+          <div class="title" id="roomTitle">Public Room</div>
+          <div class="sub" id="roomSub">Everyone — messages are public</div>
+          <div class="status" id="connectionStatus">Connecting...</div>
+        </div>
+        <div id="meInfo" style="text-align:right">
+          <div id="meName">Not signed in</div>
+          <div style="font-size:12px;color:#06406a;opacity:0.8" id="meMobile"></div>
+        </div>
+      </div>
+
+      <div class="messages" id="messages" aria-relevant="additions"></div>
+
+      <form class="composer" id="composer">
+        <input id="msgInput" placeholder="Say hello..." autocomplete="off" />
+        <button class="btn" type="submit">Send</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    (function(){
+      const nameEl = document.getElementById('name');
+      const mobileEl = document.getElementById('mobile');
+      const enterBtn = document.getElementById('enterBtn');
+      const demoBtn = document.getElementById('demoBtn');
+      const loginCard = document.getElementById('loginCard');
+      const usersList = document.getElementById('users');
+      const messagesEl = document.getElementById('messages');
+      const composer = document.getElementById('composer');
+      const msgInput = document.getElementById('msgInput');
+      const statusEl = document.getElementById('connectionStatus');
+      const meNameEl = document.getElementById('meName');
+      const meMobileEl = document.getElementById('meMobile');
+      const roomTitle = document.getElementById('roomTitle');
+      const roomSub = document.getElementById('roomSub');
+      const chatHeader = document.getElementById('chatHeader');
+
+      let socket = null;
+      let me = null;
+      let users = []; // current online users
+      let target = null; // selected user {name,mobile}
+      let localMode = false;
+
+      function el(tag, cls, txt){ const e = document.createElement(tag); if(cls) e.className = cls; if(txt!==undefined) e.textContent = txt; return e }
+
+      function setStatus(s){ statusEl.textContent = s }
+
+      function addMessage({from, mobile, message, ts, meFlag, privateFlag}) {
+        const wrap = el('div', 'msg ' + (meFlag ? 'me' : 'them') + (privateFlag ? ' private' : ''));
+        const bold = el('div', '', from + (mobile ? ' • ' + mobile : '') + (privateFlag ? ' (private)' : ''));
+        bold.style.fontWeight = '700'; bold.style.fontSize = '13px';
+        wrap.appendChild(bold);
+        const body = el('div', '', message);
+        body.style.marginTop = '6px';
+        wrap.appendChild(body);
+        const meta = el('div', 'meta', new Date(ts || Date.now()).toLocaleTimeString());
+        wrap.appendChild(meta);
+        messagesEl.appendChild(wrap);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+
+      function renderUsers(list){
+        users = list || [];
+        usersList.innerHTML = '';
+        // show self first if present
+        users.forEach(u=>{
+          const item = el('div','user-item');
+          if(target && target.mobile === u.mobile) item.classList.add('selected');
+          const av = el('div','avatar', (u.name||'U').slice(0,1).toUpperCase());
+          const meta = el('div','u-meta');
+          meta.innerHTML = '<strong style="font-size:13px">'+(u.name||'Unknown')+'</strong><small>'+ (u.mobile||'') +'</small>';
+          const status = el('div','u-status', u.mobile === (me && me.mobile) ? 'You' : 'Chat');
+          item.appendChild(av); item.appendChild(meta); item.appendChild(status);
+          item.addEventListener('click', (e)=> {
+            if(!me) return;
+            if(u.mobile === me.mobile){
+              // go to public room when clicking self
+              setTarget(null);
+              return;
+            }
+            setTarget(u);
+          });
+          usersList.appendChild(item);
+        });
+      }
+
+      function setTarget(user){
+        target = user;
+        // update UI
+        const items = usersList.querySelectorAll('.user-item');
+        items.forEach(it=>{
+          it.classList.remove('selected');
+          const mobile = it.querySelector('.u-meta small').textContent;
+          if(user && mobile === user.mobile) it.classList.add('selected');
+        });
+        if(!user){
+          roomTitle.textContent = 'Public Room';
+          roomSub.textContent = 'Everyone — messages are public. Click a user to chat privately.';
+        } else {
+          roomTitle.textContent = 'Chat with ' + user.name;
+          roomSub.textContent = 'Private conversation — only you and ' + user.name;
+        }
+        messagesEl.innerHTML = '';
+      }
+
+      function startSocket(){
+        try{
+          socket = io();
+        }catch(e){
+          socket = null;
+        }
+        if(!socket){
+          setStatus('Server unavailable — local demo');
+          localMode = true;
+          return;
+        }
+        socket.on('connect', ()=> { setStatus('Connected'); localMode = false; if(me) socket.emit('join', me); });
+        socket.on('disconnect', ()=> { setStatus('Disconnected — reconnecting...'); });
+        socket.on('connect_error', ()=> { setStatus('Cannot connect — local demo'); localMode = true; });
+
+        socket.on('users', (list)=> renderUsers(list));
+        socket.on('user-joined', (u)=> {
+          addMessage({from:'System', message: u.name + ' joined', ts: Date.now()});
+        });
+        socket.on('user-left', (u)=> {
+          addMessage({from:'System', message: u.name + ' left', ts: Date.now()});
+        });
+
+        socket.on('message', (payload)=>{
+          // payload: {from,mobile,message,ts,toMobile}
+          const meFlag = me && payload.mobile === me.mobile;
+          const privateFlag = !!payload.toMobile;
+          // If private and not intended for me nor from me, ignore
+          if(privateFlag){
+            if(payload.toMobile !== (me && me.mobile) && payload.mobile !== (me && me.mobile)) return;
+          }
+          addMessage({...payload, meFlag, privateFlag});
+        });
+      }
+
+      function doJoin(user){
+        me = user;
+        sessionStorage.setItem('doraemon_me', JSON.stringify(me));
+        meNameEl.textContent = me.name;
+        meMobileEl.textContent = me.mobile;
+        loginCard.style.display = 'none';
+        setStatus('Joining...');
+        if(socket && !localMode){
+          socket.emit('join', me);
+        } else {
+          setStatus('Local demo');
+          renderUsers([me, {name:'Alex',mobile:'9001112222'},{name:'Sam',mobile:'9003334444'}]);
+        }
+      }
+
+      enterBtn.addEventListener('click', ()=>{
+        const name = (nameEl.value||'').trim();
+        const mobile = (mobileEl.value||'').replace(/\D/g,'').trim();
+        if(!name || !/^\d{10}$/.test(mobile)){
+          alert('Please enter a valid name and a 10-digit mobile number.');
+          return;
+        }
+        doJoin({name, mobile});
+      });
+
+      demoBtn.addEventListener('click', ()=>{
+        const name = 'Guest' + Math.floor(Math.random()*900+100);
+        const mobile = ''+ (Math.floor(Math.random()*9000000000)+1000000000).toString().slice(1,11);
+        doJoin({name, mobile});
+        localMode = true;
+      });
+
+      composer.addEventListener('submit', (e)=>{
+        e.preventDefault();
+        if(!me){ alert('Please sign in first.'); return; }
+        const text = (msgInput.value||'').trim();
+        if(!text) return;
+        const payload = {from: me.name, mobile: me.mobile, message: text, ts: Date.now()};
+        if(target) payload.toMobile = target.mobile;
+        // show locally
+        addMessage({...payload, meFlag:true, privateFlag:!!payload.toMobile});
+        msgInput.value = '';
+        if(socket && !localMode){
+          socket.emit('message', payload);
+        } else {
+          // local simulation: echo back from target if exists
+          if(target){
+            setTimeout(()=> addMessage({from:target.name, mobile:target.mobile, message:'(sim) got: '+text, ts: Date.now(), meFlag:false, privateFlag:true}), 900);
+          } else {
+            setTimeout(()=> addMessage({from:'Alex', mobile:'9001112222', message:'(sim) '+text, ts: Date.now(), meFlag:false}), 900);
+          }
+        }
+      });
+
+      // header click returns to public room
+      chatHeader.addEventListener('dblclick', ()=> setTarget(null));
+
+      // restore session
+      const prev = sessionStorage.getItem('doraemon_me');
+      startSocket();
+      if(prev){
+        try{
+          const parsed = JSON.parse(prev);
+          nameEl.value = parsed.name || '';
+          mobileEl.value = parsed.mobile || '';
+          doJoin(parsed);
+        }catch(e){}
+      }
+    })();
+  </script>
+</body>
+</html>
+// ...existing code...
